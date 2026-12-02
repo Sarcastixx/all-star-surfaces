@@ -381,20 +381,31 @@ export class CatalogDO {
       return json({ error: "That link is not allowed" }, 400);
     }
     let html = "";
-    try {
-      const res = await fetch(page.toString(), {
-        headers: {
-          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-          accept: "text/html,application/xhtml+xml",
-          "accept-language": "en-US,en;q=0.9",
-        },
-        redirect: "follow",
-      });
-      if (!res.ok) return json({ error: "That page did not open" }, 400);
-      html = (await res.text()).slice(0, 1600000);
-    } catch {
-      return json({ error: "That page did not open" }, 400);
+    let status = 0;
+    const agents = [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    ];
+    for (const agent of agents) {
+      try {
+        const res = await fetch(page.toString(), {
+          headers: {
+            "user-agent": agent,
+            accept: "text/html,application/xhtml+xml",
+            "accept-language": "en-US,en;q=0.9",
+            referer: "https://www.google.com/",
+          },
+          redirect: "follow",
+        });
+        status = res.status;
+        if (!res.ok) continue;
+        html = (await res.text()).slice(0, 1600000);
+        break;
+      } catch {
+        status = 0;
+      }
     }
+    if (!html) return json({ error: "That page did not open" + (status ? " (" + status + ")" : "") }, 400);
     const parsed = readProduct(html, page.toString(), host);
     if (!parsed.title || !parsed.photo) return json({ error: "No tile photos on that page" }, 400);
     return json(parsed);
